@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.69
+
+- pin Pi development dependencies to 1.8.0 for repeatable compatibility checks
+- cover reading a session from another project's archive in `/pluck` regression tests
+
 ## 0.2.68
 
 - align Pi development dependencies and lockfile with the audited 1.5.2 compatibility window

@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createJiti } from "jiti";
-import type { SessionEntry } from "@earendil-works/pi-coding-agent";
+import { SessionManager, type SessionEntry } from "@earendil-works/pi-coding-agent";
 
 function moduleHref(tsRelativePath: string): string {
 	const tsUrl = new URL(tsRelativePath, import.meta.url);
@@ -20,6 +22,29 @@ async function loadCommandModule(): Promise<any> {
 	const jiti = createJiti(import.meta.url, { moduleCache: false });
 	return jiti.import(moduleHref("./pluck.ts"));
 }
+
+test("pluck can extract entries from another project's archived session without changing it", async (t) => {
+	const root = fs.mkdtempSync(join(tmpdir(), "pluck-archive-"));
+	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	const cwd = join(root, "other-project");
+	const archive = join(root, "archive");
+	fs.mkdirSync(cwd);
+	const source = SessionManager.create(cwd, archive);
+	for (const entry of makeEntries().slice(0, 2)) {
+		assert.ok(entry.type === "message" && (entry.message.role === "user" || entry.message.role === "assistant"));
+		source.appendMessage(entry.message);
+	}
+	const path = source.getSessionFile();
+	assert.ok(path);
+	const original = fs.readFileSync(path, "utf8");
+	const { extractPluckChunks } = await loadCoreModule();
+	const target = SessionManager.open(path);
+	assert.equal(target.getCwd(), cwd);
+	const chunks = extractPluckChunks(target.getEntries());
+	assert.match(JSON.stringify(chunks), /build a focused browser/);
+	assert.equal(fs.readFileSync(path, "utf8"), original);
+	assert.equal(fs.readdirSync(archive).length, 1);
+});
 
 function makeEntries(): SessionEntry[] {
 	return [
