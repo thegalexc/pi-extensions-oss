@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.70
+
+- load project files alongside Pi's own instructions so later extensions can still add guidance
+- skip repeated project file paths when Pi provides its native context list
+
 ## 0.2.69
 
 - pin Pi development dependencies to 1.8.0 for repeatable compatibility checks
