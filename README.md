@@ -198,6 +198,8 @@ Default file order:
 
 Pi already loads `AGENTS.md` and `CLAUDE.md`, but many repos also rely on a nearby command surface or overview file for fast startup context. `project-context` keeps that pattern explicit and configurable without forcing a custom repo-local extension.
 
+Pi renders these files with its native project instructions. Files already present at the same path appear once. Later extensions can add their own prompt sections.
+
 ### Configuration
 
 Use `.pi/context.yaml` to override the default list.

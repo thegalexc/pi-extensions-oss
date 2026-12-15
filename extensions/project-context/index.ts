@@ -100,45 +100,34 @@ function resolveFileList(cwd: string): string[] {
 }
 
 export default function (pi: ExtensionAPI) {
-  let context = "";
-  let loadedFiles: string[] = [];
+  let files: Array<{ path: string; content: string }> = [];
 
-  pi.on("session_start", async (_event, ctx) => {
-    const contextFiles = resolveFileList(ctx.cwd);
-    const parts: string[] = [];
+  pi.on("session_start", (_event, ctx) => {
+    files = [];
     const seen = new Set<string>();
-    loadedFiles = [];
-
-    for (const file of contextFiles) {
-      const p = path.join(ctx.cwd, file);
-      // Deduplicate by resolved path (AGENTS.md and .pi/AGENTS.md might overlap)
-      const resolved = path.resolve(p);
-      if (seen.has(resolved)) continue;
-      if (fs.existsSync(p)) {
-        seen.add(resolved);
-        loadedFiles.push(file);
-        parts.push(`## ${file}\n\n${fs.readFileSync(p, "utf-8")}`);
-      }
+    for (const file of resolveFileList(ctx.cwd)) {
+      const resolved = path.resolve(path.join(ctx.cwd, file));
+      if (seen.has(resolved) || !fs.existsSync(resolved)) continue;
+      seen.add(resolved);
+      files.push({ path: resolved, content: fs.readFileSync(resolved, "utf8") });
     }
-    context = parts.join("\n\n");
   });
 
-  pi.on("before_agent_start", async (event) => {
-    if (!context) return;
+  pi.on("before_agent_start", (event, ctx) => {
+    if (!files.length) return;
+    // A string replacement freezes the prompt before later handlers can add
+    // sections. Let Pi render these files alongside its own on every turn.
+    const options = event.systemPromptOptions;
+    if (options?.contextFiles && options.forceSystemPrompt === undefined) {
+      const loaded = new Set(options.contextFiles.map(file => path.resolve(ctx.cwd, file.path)));
+      for (const file of files) {
+        if (!loaded.has(file.path)) options.contextFiles.push({ ...file });
+      }
+      return;
+    }
 
-    // Build a preamble that describes what was actually loaded
-    const fileList = loadedFiles.map((f) => `- ${f}`).join("\n");
-    const preamble =
-      "# Project Context\n\n" +
-      "The following project files were loaded automatically. " +
-      "Review them and follow any conventions they define.\n\n" +
-      "Files loaded:\n" +
-      fileList +
-      "\n";
-
-    return {
-      systemPrompt:
-        event.systemPrompt + "\n\n" + preamble + "\n" + context,
-    };
+    // Older Pi, or an explicit replacement from an earlier extension.
+    const extra = files.map(file => `## ${path.relative(ctx.cwd, file.path)}\n\n${file.content}`);
+    return { systemPrompt: [event.systemPrompt, "# Project Context", ...extra].join("\n\n") };
   });
 }
