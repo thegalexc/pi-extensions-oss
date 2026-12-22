@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.71
+
+- Pin development dependencies to Pi 1.11.0 for repeatable compatibility checks.
+
 ## 0.2.70
 
 - load project files alongside Pi's own instructions so later extensions can still add guidance
